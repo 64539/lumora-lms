@@ -20,9 +20,11 @@ Website e-learning modern berbasis PHP Native, MySQL (PDO Prepared Statements), 
 ├── includes/          # app.php, *_service.php, db_session.php
 ├── guru/ siswa/ umum/ # halaman per peran
 ├── partials/          # header.php (sidebar/topbar), footer.php (bottom nav)
+├── api/index.php      # Front Controller: satu-satunya Serverless Function
 ├── database.sql       # skema + tabel sessions
-├── seed.php           # data demo realistis (idempoten)
-├── vercel.json        # routing serverless PHP
+├── seed.php           # data demo realistis (idempoten, CLI only)
+├── vercel.json        # 1 function PHP + static assets
+├── .vercelignore      # berkas yang tidak diunggah ke Vercel
 └── .env.example       # template environment variable
 ```
 
@@ -76,9 +78,9 @@ Pilih salah satu:
 1. Impor `database.sql` ke database cloud via **phpMyAdmin** (koneksi remote) atau **MySQL Workbench**.
    - Bila provider menolak `CREATE DATABASE`, hapus baris `CREATE DATABASE ...;` dan `USE ...;`, lalu jalankan sisa statement di database yang sudah dibuat.
 2. Pastikan tabel `users`, `materials`, `quizzes`, `enrollments`, `quiz_attempts`, dan `sessions` terbentuk.
-3. Jalankan seeding ke DB cloud:
-   - Lokal: set env lalu `php seed.php`, atau
-   - Sementara lewat deploy: buka `https://<domain>.vercel.app/seed.php`, lalu **hapus/rename** `seed.php` setelah selesai.
+3. Jalankan seeding ke DB cloud **dari komputer lokal** (kredensial cloud sementara di-set sebagai env,
+   atau isi sementara di `.env`): `php seed.php`. Seeding tidak bisa dijalankan lewat browser karena
+   Front Controller menolak akses web ke `seed.php` (403).
 
 ### 3. Deploy ke Vercel
 1. Push repo ke GitHub.
@@ -97,10 +99,24 @@ Pilih salah satu:
 | `DB_SSL` | `true` | ya (cloud) |
 | `DB_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` | opsional |
 
-5. Klik **Deploy**. `vercel.json` memakai runtime `vercel-php@0.7.3`: seluruh request `.php` dieksekusi serverless, dan folder `assets/` disajikan sebagai static file.
+5. Klik **Deploy**. `vercel.json` hanya membangun **1 Serverless Function** (`api/index.php`) dengan
+   runtime `vercel-php@0.7.3` + `assets/**` sebagai static file, sehingga aman dari batas 12 functions
+   pada Hobby Plan.
 6. Buka domain `*.vercel.app` lalu login memakai akun demo.
 
-### 4. Catatan Stateless Serverless
+### 4. Cara Kerja Front Controller (`api/index.php`)
+- Seluruh request PHP diarahkan ke `api/index.php` (route `/(.*)`); `assets/` dilayani static route `/assets/(.*)`.
+- Path diambil dari `parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)`; `/` dipetakan ke `/index.php`.
+- Target divalidasi dengan `realpath(__DIR__ . '/..' . $path)` dan wajib berada di dalam root proyek
+  (menolak `../` maupun symlink keluar proyek) → 404 bila tidak ditemukan.
+- Akses langsung ke folder internal (`/config/`, `/includes/`, `/partials/`, `/api/`) dan berkas non-publik
+  (`.sql`, `.env`, `.md`, `.json`, `.lock`, dst.) ditolak **403**; `seed.php` juga ditolak (CLI only).
+- Sebelum `require`, controller menyetel `SCRIPT_NAME`/`PHP_SELF` (agar deteksi menu `.active` tetap benar)
+  dan `DOCUMENT_ROOT` (agar `BASE_URL` dihitung sama seperti Apache/XAMPP), lalu `chdir()` ke folder halaman.
+- `.vercelignore` membuang `node_modules`, `.git`, `.env*`, `*.sql`, `*.md`, dan screenshot root `*.png`
+  agar bundle Lambda ringan (`assets/img/logo.png` tetap ikut).
+
+### 5. Catatan Stateless Serverless
 - Sesi PHP **tidak** disimpan di `/tmp` (tidak persisten antar-request). `includes/db_session.php` menyimpan sesi ke tabel `sessions` (`REPLACE INTO sessions ...`) dan didaftarkan di `includes/auth_service.php` sebelum `session_start()`.
 - Handler otomatis membuat tabel `sessions` bila belum ada (bootstrap DB cloud baru).
 - `BASE_URL` bernilai kosong (`''`) di Vercel dan otomatis berisi sub-folder (mis. `/lumora`) di XAMPP.

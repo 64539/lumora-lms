@@ -1,0 +1,40 @@
+# ---------------------------------------------------------------------------
+# Berkas yang TIDAK diunggah ke Vercel (mempercepat build & mengecilkan bundle)
+# Pola mengikuti .gitignore; hanya berlaku untuk proses upload ke Vercel.
+# ---------------------------------------------------------------------------
+
+# Dependency & metadata VCS
+node_modules
+.git
+.gitignore
+.vercel
+
+# Kredensial & environment (jangan pernah dikirim ke platform)
+.env
+.env.*
+
+# Skema database (diimpor manual ke MySQL cloud, bukan bagian runtime)
+*.sql
+
+# Dokumentasi
+README.md
+*.md
+
+# Screenshot / gambar sementara di root proyek.
+# Pola "/*" hanya berlaku di root, sehingga aset di assets/img tetap ikut.
+/*.png
+/*.jpg
+/*.jpeg
+/*.gif
+/*.webp
+/*.bmp
+/*.svg
+!assets/img/logo.png
+
+# Berkas bantu lokal
+cache
+tmp
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

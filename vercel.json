@@ -1,13 +1,12 @@
 {
   "version": 2,
   "builds": [
-    { "src": "assets/**", "use": "@vercel/static" },
-    { "src": "**/*.php", "use": "vercel-php@0.7.3" }
+    { "src": "api/index.php", "use": "vercel-php@0.7.3" },
+    { "src": "assets/**", "use": "@vercel/static" }
   ],
   "routes": [
     { "src": "/assets/(.*)", "dest": "/assets/$1" },
-    { "src": "/", "dest": "/index.php" },
-    { "src": "/(.*)", "dest": "/$1" }
+    { "src": "/(.*)", "dest": "/api/index.php" }
   ],
   "headers": [
     {
