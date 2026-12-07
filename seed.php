@@ -4,6 +4,142 @@ require_once __DIR__ . '/config/config.php';
 echo "=== MEMULAI SEEDING DATA REALISTIS LUMORA ===\n";
 
 // ---------------------------------------------------------
+// 0. PASTIKAN SKEMA DATABASE TERSEDIA (DDL IDEMPOTEN)
+//    Seeding harus tetap berjalan pada database yang masih kosong
+//    (mis. TiDB Cloud Serverless / Aiven yang baru dibuat), sehingga
+//    seluruh tabel dibuat lebih dulu dengan CREATE TABLE IF NOT EXISTS.
+//    Definisi kolom, tipe, index, dan Foreign Key identik dengan database.sql.
+// ---------------------------------------------------------
+
+/**
+ * Cek keberadaan tabel pada database yang sedang dipakai koneksi.
+ */
+function seed_table_exists(PDO $pdo, string $table): bool
+{
+    try {
+        $stmt = $pdo->prepare(
+            'SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1'
+        );
+        $stmt->execute([$table]);
+
+        return (bool) $stmt->fetchColumn();
+    } catch (PDOException $e) {
+        // Fallback bila information_schema dibatasi oleh provider.
+        $stmt = $pdo->query('SHOW TABLES LIKE ' . $pdo->quote($table));
+
+        return $stmt !== false && $stmt->fetchColumn() !== false;
+    }
+}
+
+// Urutan penting: tabel induk harus dibuat sebelum tabel yang memiliki Foreign Key.
+$schemaStatements = [
+    'users' => <<<'SQL'
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nama VARCHAR(100) NOT NULL,
+  email VARCHAR(150) NOT NULL UNIQUE,
+  password VARCHAR(255) NOT NULL,
+  role ENUM('siswa','guru') NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL,
+
+    'materials' => <<<'SQL'
+CREATE TABLE IF NOT EXISTS materials (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  teacher_id INT NOT NULL,
+  judul VARCHAR(180) NOT NULL,
+  kategori VARCHAR(80) NOT NULL,
+  deskripsi TEXT NOT NULL,
+  file_url VARCHAR(500) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL,
+
+    'quizzes' => <<<'SQL'
+CREATE TABLE IF NOT EXISTS quizzes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  teacher_id INT NOT NULL,
+  material_id INT NULL,
+  judul VARCHAR(180) NOT NULL,
+  deskripsi TEXT NOT NULL,
+  tipe ENUM('essay','pg') NOT NULL DEFAULT 'essay',
+  pertanyaan TEXT NOT NULL,
+  opsi JSON NULL,
+  kunci VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL,
+
+    'enrollments' => <<<'SQL'
+CREATE TABLE IF NOT EXISTS enrollments (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  material_id INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY unique_enrollment(user_id, material_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (material_id) REFERENCES materials(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL,
+
+    'quiz_attempts' => <<<'SQL'
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  quiz_id INT NOT NULL,
+  user_id INT NOT NULL,
+  answer TEXT NOT NULL,
+  score DECIMAL(5,2) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL,
+
+    'sessions' => <<<'SQL'
+CREATE TABLE IF NOT EXISTS sessions (
+  id VARCHAR(128) NOT NULL PRIMARY KEY,
+  data MEDIUMTEXT NOT NULL,
+  timestamp INT UNSIGNED NOT NULL,
+  KEY idx_sessions_timestamp (timestamp)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+SQL,
+];
+
+$createdTables = [];
+$existingTables = [];
+
+foreach ($schemaStatements as $tableName => $ddl) {
+    if (seed_table_exists($pdo, $tableName)) {
+        $existingTables[] = $tableName;
+        echo "• Tabel `{$tableName}` sudah ada — DDL dilewati.\n";
+        continue;
+    }
+
+    try {
+        // IF NOT EXISTS tetap dipakai untuk mengantisipasi dua proses seeding paralel.
+        $pdo->exec($ddl);
+        $createdTables[] = $tableName;
+        echo "✓ Tabel `{$tableName}` dibuat (CREATE TABLE IF NOT EXISTS).\n";
+    } catch (PDOException $e) {
+        echo "✗ Gagal membuat tabel `{$tableName}`: " . $e->getMessage() . "\n";
+        echo "  Pastikan user database memiliki izin CREATE/ALTER pada database ini,\n";
+        echo "  atau impor database.sql secara manual lalu jalankan ulang seed.php.\n";
+        exit(1);
+    }
+}
+
+if ($createdTables === []) {
+    echo '✓ Skema lengkap: ' . count($existingTables) . " tabel sudah ada, tidak ada DDL yang dijalankan.\n";
+} else {
+    echo '✓ Skema disiapkan: ' . count($createdTables) . ' tabel dibuat (' . implode(', ', $createdTables)
+        . '), ' . count($existingTables) . " tabel sudah ada.\n";
+}
+
+// ---------------------------------------------------------
 // 1. SEED PENGGUNA (GURU & SISWA)
 // ---------------------------------------------------------
 $usersData = [

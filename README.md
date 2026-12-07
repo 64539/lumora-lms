@@ -75,12 +75,20 @@ Pilih salah satu:
 3. Salin host, port, user, password, dan nama database.
 
 ### 2. Impor skema & data
-1. Impor `database.sql` ke database cloud via **phpMyAdmin** (koneksi remote) atau **MySQL Workbench**.
-   - Bila provider menolak `CREATE DATABASE`, hapus baris `CREATE DATABASE ...;` dan `USE ...;`, lalu jalankan sisa statement di database yang sudah dibuat.
-2. Pastikan tabel `users`, `materials`, `quizzes`, `enrollments`, `quiz_attempts`, dan `sessions` terbentuk.
-3. Jalankan seeding ke DB cloud **dari komputer lokal** (kredensial cloud sementara di-set sebagai env,
-   atau isi sementara di `.env`): `php seed.php`. Seeding tidak bisa dijalankan lewat browser karena
-   Front Controller menolak akses web ke `seed.php` (403).
+Seed script bersifat **self-bootstrapping**: `php seed.php` lebih dulu mengeksekusi DDL
+`CREATE TABLE IF NOT EXISTS` untuk `users`, `materials`, `quizzes`, `enrollments`, `quiz_attempts`,
+dan `sessions` (persis seperti `database.sql`), lalu menyuntikkan akun & data demo.
+
+1. Jalankan seeding ke DB cloud **dari komputer lokal** (kredensial cloud di-set sebagai env, atau
+   sementara di `.env`): `php seed.php`. Tabel yang belum ada akan dibuat otomatis; tabel yang sudah
+   ada dilewati sehingga aman diulang. Seeding tidak bisa dijalankan lewat browser karena Front
+   Controller menolak akses web ke `seed.php` (403).
+2. *(Opsional)* Jika ingin membuat skema manual, impor `database.sql` via **phpMyAdmin**
+   (koneksi remote) atau **MySQL Workbench** sebelum menjalankan seeding.
+   - Bila provider menolak `CREATE DATABASE`, hapus baris `CREATE DATABASE ...;` dan `USE ...;`,
+     lalu jalankan sisa statement di database yang sudah dibuat.
+3. Verifikasi: `users`, `materials`, `quizzes`, `enrollments`, `quiz_attempts`, dan `sessions`
+   terbentuk serta berisi data demo.
 
 ### 3. Deploy ke Vercel
 1. Push repo ke GitHub.

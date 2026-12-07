@@ -58,7 +58,8 @@ CREATE TABLE quiz_attempts (
 );
 
 -- Akun demo. Password di-hash menggunakan password_hash() PHP.
--- Jalankan seed.php satu kali setelah database.sql diimpor.
+-- seed.php kini membuat tabel di atas otomatis (CREATE TABLE IF NOT EXISTS)
+-- sehingga impor file ini bersifat opsional: cukup jalankan `php seed.php`.
 
 -- ---------------------------------------------------------------------------
 -- Tabel sesi serverless (wajib untuk deploy Vercel).
