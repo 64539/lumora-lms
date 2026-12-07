@@ -33,7 +33,7 @@ Website e-learning modern berbasis PHP Native, MySQL (PDO Prepared Statements), 
 2. Nyalakan modul **Apache** dan **MySQL** dari XAMPP Control Panel.
 3. Buka `http://localhost/phpmyadmin`, buat database `lumora`, lalu impor `database.sql`.
 4. Tanpa `.env`, `config/config.php` otomatis memakai kredensial XAMPP (`127.0.0.1:3306`, user `root`, password kosong).
-5. Jalankan seeding: `php seed.php` via terminal, atau buka `http://localhost/lumora/seed.php?key=lumora2026` di browser (idempoten & aman diulang).
+5. Jalankan seeding: `php seed.php` via terminal, atau buka `http://localhost/lumora/seed.php?init=lumora` di browser (idempoten & aman diulang).
 6. Buka `http://localhost/lumora/` di browser.
 
 ## Daftar Akun Demo (password di-hash Bcrypt)
@@ -82,8 +82,8 @@ dan `sessions` (persis seperti `database.sql`), lalu menyuntikkan akun & data de
 1. Jalankan seeding ke DB cloud **dari komputer lokal** (kredensial cloud di-set sebagai env, atau
    sementara di `.env`): `php seed.php`. Tabel yang belum ada akan dibuat otomatis; tabel yang sudah
    ada dilewati sehingga aman diulang. Di lingkungan tanpa akses terminal (mis. Vercel), seeding dapat
-   dijalankan lewat browser dengan parameter kunci: `https://<domain>/seed.php?key=lumora2026`.
-   Tanpa `?key` yang valid, `seed.php` membalas **403** sehingga seeding tidak bisa dipicu sembarangan.
+   dijalankan lewat browser (HTTP GET) dengan parameter: `https://<domain>/seed.php?init=lumora`.
+   Tanpa `?init=lumora`, `seed.php` membalas **403** sehingga seeding tidak bisa dipicu sembarangan.
 2. *(Opsional)* Jika ingin membuat skema manual, impor `database.sql` via **phpMyAdmin**
    (koneksi remote) atau **MySQL Workbench** sebelum menjalankan seeding.
    - Bila provider menolak `CREATE DATABASE`, hapus baris `CREATE DATABASE ...;` dan `USE ...;`,
@@ -132,7 +132,7 @@ dan `sessions` (persis seperti `database.sql`), lalu menyuntikkan akun & data de
   (menolak `../` maupun symlink keluar proyek) → 404 bila tidak ditemukan.
 - Akses langsung ke folder internal (`/config/`, `/includes/`, `/partials/`, `/api/`) dan berkas non-publik
   (`.sql`, `.env`, `.md`, `.json`, `.lock`, dst.) ditolak **403**; `seed.php` diizinkan lewat web tetapi
-  memproteksi dirinya sendiri (non-CLI wajib `?key=lumora2026`, jika tidak → 403).
+  memproteksi dirinya sendiri (non-CLI wajib `?init=lumora`, jika tidak → 403).
 - Sebelum `require`, controller menyetel `SCRIPT_NAME`/`PHP_SELF` (agar deteksi menu `.active` tetap benar)
   dan `DOCUMENT_ROOT` (agar `BASE_URL` dihitung sama seperti Apache/XAMPP), lalu `chdir()` ke folder halaman.
 - `.vercelignore` membuang `node_modules`, `.git`, `.env*`, `*.sql`, `*.md`, dan screenshot root `*.png`

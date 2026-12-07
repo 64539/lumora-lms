@@ -129,9 +129,9 @@ if ($extension !== 'php') {
     lumora_reject(404, 'Halaman tidak ditemukan', 'Alamat yang Anda tuju tidak tersedia atau sudah dipindahkan.');
 }
 
-// seed.php sengaja DIIZINKAN lewat web agar seeding dapat dijalankan di Vercel.
-// Skrip tersebut memproteksi dirinya sendiri: eksekusi non-CLI wajib menyertakan
-// parameter ?key=lumora2026 (selain itu dibalas HTTP 403 oleh seed.php).
+// seed.php sengaja DIIZINKAN lewat web (diteruskan ke seed.php) agar seeding dapat
+// dijalankan di Vercel melalui HTTP GET. Skrip tersebut memproteksi dirinya sendiri:
+// eksekusi non-CLI wajib menyertakan ?init=lumora (selain itu dibalas HTTP 403).
 
 // -----------------------------------------------------------------------------
 // 5. Validasi target dengan realpath + pastikan masih di dalam root proyek
