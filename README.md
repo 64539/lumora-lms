@@ -1,0 +1,125 @@
+# Lumora — Platform Pembelajaran Digital
+
+Website e-learning modern berbasis PHP Native, MySQL (PDO Prepared Statements), HTML5, CSS3, dan JavaScript dengan arsitektur bersih (*Clean Architecture* & Service Layer). Siap di-deploy ke **Vercel (Free Tier)** dengan **MySQL Cloud** (TiDB Cloud / Aiven).
+
+## Fitur Utama
+- **Otentikasi Tanpa Friksi**: Login hanya dengan email + password. Peran (`siswa` / `guru`) dideteksi otomatis dari database setelah `password_verify()` berhasil, tanpa dropdown peran.
+- **Keamanan Ketat**: Proteksi CSRF berbasis token, proteksi Session Fixation (`session_regenerate_id`), sanitasi XSS (`h()`), dan cookie sesi aman (`HttpOnly`, `SameSite=Lax`).
+- **Dashboard Guru**: Metrik statistik, pembuatan materi, pembuatan kuis (Pilihan Ganda & Esai), serta **penilaian esai inline via AJAX** tanpa reload halaman.
+- **Dashboard Siswa Jujur**: Target mingguan & streak belajar dihitung dari data riil tabel `quiz_attempts`. Jika belum ada aktivitas, tampil empty state `0%` / `0 hari` tanpa angka dummy.
+- **Perpustakaan Materi & Enrollment**: Pendaftaran materi, pembatalan, pencarian instan, dan link materi eksternal.
+- **Ruang Kuis & Evaluasi**: Kuis pilihan ganda (nilai otomatis) dan esai (nilai manual guru) dengan riwayat pengerjaan.
+- **Papan Peringkat**: Dihitung dengan `INNER JOIN` + subquery `MAX(score)` per `(user_id, quiz_id)` dan `score IS NOT NULL`.
+- **Responsif & Dark Mode**: Fixed **bottom navigation** pada viewport `<= 960px` (termasuk akses Logout), serta kontras teks `>= 4.5:1`.
+
+## Struktur Singkat
+```
+.
+├── assets/            # css, js, img (logo), vendor
+├── config/config.php  # env-based config + BASE_URL otomatis
+├── includes/          # app.php, *_service.php, db_session.php
+├── guru/ siswa/ umum/ # halaman per peran
+├── partials/          # header.php (sidebar/topbar), footer.php (bottom nav)
+├── database.sql       # skema + tabel sessions
+├── seed.php           # data demo realistis (idempoten)
+├── vercel.json        # routing serverless PHP
+└── .env.example       # template environment variable
+```
+
+## Cara Menjalankan (XAMPP Lokal)
+1. Salin folder proyek ke `C:/xampp/htdocs/lumora` (nama folder bebas; `BASE_URL` dideteksi otomatis).
+2. Nyalakan modul **Apache** dan **MySQL** dari XAMPP Control Panel.
+3. Buka `http://localhost/phpmyadmin`, buat database `lumora`, lalu impor `database.sql`.
+4. Tanpa `.env`, `config/config.php` otomatis memakai kredensial XAMPP (`127.0.0.1:3306`, user `root`, password kosong).
+5. Jalankan seeding: buka `http://localhost/lumora/seed.php` atau `php seed.php` via terminal (idempoten & aman diulang).
+6. Buka `http://localhost/lumora/` di browser.
+
+## Daftar Akun Demo (password di-hash Bcrypt)
+
+### Akun Guru
+| Nama | Email | Password |
+| --- | --- | --- |
+| Budi Santoso, M.Kom | `budi.guru@lumora.id` | `guru123` |
+| Siti Rahmawati, S.Kom | `siti.guru@lumora.id` | `guru123` |
+| Guru Demo | `guru@lumora.id` | `guru123` |
+
+### Akun Siswa
+| Nama | Email | Password |
+| --- | --- | --- |
+| Ahmad Fauzi | `ahmad.siswa@lumora.id` | `siswa123` |
+| Rina Maharani | `rina.siswa@lumora.id` | `siswa123` |
+| Dimas Pratama | `dimas.siswa@lumora.id` | `siswa123` |
+| Nadia Putri | `nadia.siswa@lumora.id` | `siswa123` |
+| Bintang Ramadhan | `bintang.siswa@lumora.id` | `siswa123` |
+| Siswa Demo | `siswa@lumora.id` | `siswa123` |
+
+> Peran tidak dipilih saat login — sistem membaca kolom `role` dari database.
+
+---
+
+## Deploy ke Vercel (Free Tier) + MySQL Cloud
+
+### 1. Siapkan database MySQL cloud gratis
+Pilih salah satu:
+
+**Opsi A — TiDB Cloud (Serverless, gratis)**
+1. Daftar di <https://tidbcloud.com> → buat cluster **Serverless**.
+2. Buka **Connect** → pilih **MySQL CLI / General** → salin host, port (`4000`), user, dan password.
+3. TLS wajib aktif → set `DB_SSL=true`.
+
+**Opsi B — Aiven for MySQL (Free Plan)**
+1. Daftar di <https://aiven.io> → buat service **MySQL** plan *Free*.
+2. Unduh sertifikat CA (`ca.pem`) bila penyedia mewajibkannya.
+3. Salin host, port, user, password, dan nama database.
+
+### 2. Impor skema & data
+1. Impor `database.sql` ke database cloud via **phpMyAdmin** (koneksi remote) atau **MySQL Workbench**.
+   - Bila provider menolak `CREATE DATABASE`, hapus baris `CREATE DATABASE ...;` dan `USE ...;`, lalu jalankan sisa statement di database yang sudah dibuat.
+2. Pastikan tabel `users`, `materials`, `quizzes`, `enrollments`, `quiz_attempts`, dan `sessions` terbentuk.
+3. Jalankan seeding ke DB cloud:
+   - Lokal: set env lalu `php seed.php`, atau
+   - Sementara lewat deploy: buka `https://<domain>.vercel.app/seed.php`, lalu **hapus/rename** `seed.php` setelah selesai.
+
+### 3. Deploy ke Vercel
+1. Push repo ke GitHub.
+2. Buka <https://vercel.com/new> → **Import Git Repository** → pilih repo Lumora.
+3. Framework Preset: **Other**; Build Command & Output Directory **dikosongkan**.
+4. Tambahkan **Environment Variables** (Settings → Environment Variables):
+
+| Key | Contoh Nilai | Wajib |
+| --- | --- | --- |
+| `APP_ENV` | `production` | ya |
+| `DB_HOST` | `gateway01.ap-southeast-1.prod.aws.tidbcloud.com` | ya |
+| `DB_PORT` | `4000` | ya |
+| `DB_NAME` | `lumora` | ya |
+| `DB_USER` | `3xAbCdEf.root` | ya |
+| `DB_PASS` | `********` | ya |
+| `DB_SSL` | `true` | ya (cloud) |
+| `DB_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` | opsional |
+
+5. Klik **Deploy**. `vercel.json` memakai runtime `vercel-php@0.7.3`: seluruh request `.php` dieksekusi serverless, dan folder `assets/` disajikan sebagai static file.
+6. Buka domain `*.vercel.app` lalu login memakai akun demo.
+
+### 4. Catatan Stateless Serverless
+- Sesi PHP **tidak** disimpan di `/tmp` (tidak persisten antar-request). `includes/db_session.php` menyimpan sesi ke tabel `sessions` (`REPLACE INTO sessions ...`) dan didaftarkan di `includes/auth_service.php` sebelum `session_start()`.
+- Handler otomatis membuat tabel `sessions` bila belum ada (bootstrap DB cloud baru).
+- `BASE_URL` bernilai kosong (`''`) di Vercel dan otomatis berisi sub-folder (mis. `/lumora`) di XAMPP.
+
+---
+
+## Arsitektur Kode (`includes/`)
+- `includes/app.php` — bootstrapper terpusat.
+- `config/config.php` — environment, SSL, dan `BASE_URL` dinamis.
+- `includes/auth_service.php` — sesi (DB handler), role guard, CSRF, escaping, flash PRG, helper JSON.
+- `includes/db_session.php` — `SessionHandlerInterface` berbasis MySQL untuk hosting serverless.
+- `includes/user_service.php` — operasi data pengguna.
+- `includes/materi_service.php` — operasi data materi.
+- `includes/kuis_service.php` — operasi data kuis & pengiriman jawaban.
+- `includes/enrollment_service.php` — pendaftaran materi.
+- `includes/nilai_service.php` — penilaian esai, progres mingguan, streak, dan leaderboard.
+
+## Pola Backend
+- **Post/Redirect/Get (PRG)**: aksi POST non-AJAX memakai `$_SESSION['flash_success']` / `$_SESSION['flash_error']` lalu redirect.
+- **AJAX Inline Grading**: deteksi header `X-Requested-With: XMLHttpRequest` → balasan JSON `{ success: true, score: ... }` tanpa reload.
+- **Anti White Screen**: mutasi database dibungkus `try { ... } catch (\PDOException $e)` dengan `error_log()`.
+

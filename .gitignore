@@ -1,0 +1,30 @@
+# Environment & kredensial
+.env
+.env.local
+.env.*.local
+
+# Dependency & build tools
+node_modules/
+/vendor/
+
+# Vercel
+.vercel/
+
+# File sementara / temp
+*.tmp
+*.temp
+*.log
+*.bak
+*.swp
+*.swo
+Thumbs.db
+desktop.ini
+
+# OS & editor
+.DS_Store
+.idea/
+.vscode/
+
+# Upload / cache lokal (root proyek, bukan assets/vendor)
+/cache/
+/tmp/
