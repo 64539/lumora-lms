@@ -124,29 +124,40 @@ function nilai_get_leaderboard(?string $kategori = null, ?int $materialId = null
 
     $whereSql = implode(' AND ', $whereClauses);
 
-    // INNER JOIN + subquery MAX(score) per (user_id, quiz_id); hanya attempt yang sudah dinilai.
+    // Struktur 3 tingkat agar patuh ONLY_FULL_GROUP_BY (SQLSTATE[42000] 1055):
+    //   best => MAX(score) per (user_id, quiz_id)
+    //   stat => agregasi nilai per user_id (GROUP BY hanya pada kolom user_id,
+    //           kolom non-agregat lain tidak ikut di-SELECT)
+    //   luar => tidak ada GROUP BY sama sekali, hanya join ke users
     $sql = "
         SELECT
             u.id,
             u.nama,
-            ROUND(AVG(best.best_score), 1) AS nilai,
-            COUNT(best.quiz_id) AS total_quizzes,
-            SUM(best.attempt_count) AS total
+            COALESCE(stat.nilai, 0)         AS nilai,
+            COALESCE(stat.total_quizzes, 0) AS total_quizzes,
+            COALESCE(stat.total, 0)         AS total
         FROM users u
         INNER JOIN (
             SELECT
-                a.user_id,
-                a.quiz_id,
-                MAX(a.score) AS best_score,
-                COUNT(a.id) AS attempt_count
-            FROM quiz_attempts a
-            INNER JOIN quizzes q ON q.id = a.quiz_id
-            LEFT JOIN materials m ON m.id = q.material_id
-            WHERE {$whereSql}
-            GROUP BY a.user_id, a.quiz_id
-        ) best ON best.user_id = u.id
+                best.user_id,
+                ROUND(AVG(best.best_score), 1) AS nilai,
+                COUNT(best.quiz_id)            AS total_quizzes,
+                SUM(best.attempt_count)        AS total
+            FROM (
+                SELECT
+                    a.user_id,
+                    a.quiz_id,
+                    MAX(a.score) AS best_score,
+                    COUNT(a.id)  AS attempt_count
+                FROM quiz_attempts a
+                INNER JOIN quizzes q ON q.id = a.quiz_id
+                LEFT JOIN materials m ON m.id = q.material_id
+                WHERE {$whereSql}
+                GROUP BY a.user_id, a.quiz_id
+            ) best
+            GROUP BY best.user_id
+        ) stat ON stat.user_id = u.id
         WHERE u.role = 'siswa'
-        GROUP BY u.id, u.nama
         ORDER BY nilai DESC, total_quizzes DESC, total DESC
         LIMIT ?
     ";
@@ -164,6 +175,8 @@ function nilai_get_leaderboard(?string $kategori = null, ?int $materialId = null
 
 function nilai_get_student_average(int $user_id, ?PDO $pdo = null): float {
     $db = $pdo ?? $GLOBALS['pdo'];
+    // Aman ONLY_FULL_GROUP_BY: kolom non-agregat (quiz_id) ada di GROUP BY dan
+    // agregasi luar hanya memakai AVG() tanpa kolom tambahan.
     $stmt = $db->prepare("
         SELECT COALESCE(AVG(best_score), 0)
         FROM (

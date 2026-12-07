@@ -95,7 +95,21 @@ foreach (explode('/', $rawPath) as $segment) {
 $path = $segments === [] ? '/index.php' : '/' . implode('/', $segments);
 
 // -----------------------------------------------------------------------------
-// 3. Tolak folder internal proyek (config, includes, partials, api)
+// 3. Kunci endpoint seeding (/seed.php) — HTTP 403 Forbidden.
+//    Database produksi (TiDB Cloud) sudah selesai di-seed, sehingga skrip ini
+//    tidak boleh dipicu ulang oleh publik lewat web. Seeding tetap dapat
+//    dijalankan manual melalui CLI (php seed.php) oleh operator.
+// -----------------------------------------------------------------------------
+if (strtolower(trim($path, '/')) === 'seed.php') {
+    lumora_reject(
+        403,
+        'Akses ditolak',
+        'Endpoint seeding (seed.php) sudah dikunci dan tidak dapat dijalankan dari web.'
+    );
+}
+
+// -----------------------------------------------------------------------------
+// 4. Tolak folder internal proyek (config, includes, partials, api)
 // -----------------------------------------------------------------------------
 $blockedDirs  = ['config', 'includes', 'partials', 'api'];
 $firstSegment = strtolower($segments[0] ?? '');
@@ -105,7 +119,7 @@ if (in_array($firstSegment, $blockedDirs, true)) {
 }
 
 // -----------------------------------------------------------------------------
-// 4. Tolak berkas non-publik (SQL, env, markdown, konfigurasi, dsb.)
+// 5. Tolak berkas non-publik (SQL, env, markdown, konfigurasi, dsb.)
 // -----------------------------------------------------------------------------
 $fileName  = basename($path);
 $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
@@ -129,12 +143,12 @@ if ($extension !== 'php') {
     lumora_reject(404, 'Halaman tidak ditemukan', 'Alamat yang Anda tuju tidak tersedia atau sudah dipindahkan.');
 }
 
-// seed.php sengaja DIIZINKAN lewat web (diteruskan ke seed.php) agar seeding dapat
-// dijalankan di Vercel melalui HTTP GET. Skrip tersebut memproteksi dirinya sendiri:
-// eksekusi non-CLI wajib menyertakan ?init=lumora (selain itu dibalas HTTP 403).
+// seed.php TIDAK lagi diteruskan ke publik: akses web-nya sudah diblokir (403)
+// pada langkah 3 di atas. Skrip tersebut kini hanya boleh dijalankan lewat CLI
+// oleh operator (php seed.php) karena database produksi sudah selesai di-seed.
 
 // -----------------------------------------------------------------------------
-// 5. Validasi target dengan realpath + pastikan masih di dalam root proyek
+// 6. Validasi target dengan realpath + pastikan masih di dalam root proyek
 // -----------------------------------------------------------------------------
 $target = realpath($projectRoot . $path);
 if ($target === false || !is_file($target)) {
@@ -159,7 +173,7 @@ if (strtolower(pathinfo($target, PATHINFO_EXTENSION)) !== 'php') {
 }
 
 // -----------------------------------------------------------------------------
-// 6. Samakan environment dengan Apache/XAMPP sebelum mengeksekusi halaman
+// 7. Samakan environment dengan Apache/XAMPP sebelum mengeksekusi halaman
 //    - SCRIPT_NAME / PHP_SELF dipakai deteksi menu .active (basename)
 //    - DOCUMENT_ROOT dipakai config.php saat menghitung BASE_URL
 // -----------------------------------------------------------------------------

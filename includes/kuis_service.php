@@ -13,20 +13,34 @@ function kuis_get_all(?PDO $pdo = null): array {
     return $stmt->fetchAll();
 }
 
+/**
+ * Daftar kuis milik guru beserta statistik pengerjaan.
+ *
+ * Catatan ONLY_FULL_GROUP_BY: seluruh agregasi (COUNT/SUM) dipindahkan ke
+ * subquery yang di-LEFT JOIN, sehingga query utama TIDAK memakai GROUP BY dan
+ * aman pada MySQL 8 / MariaDB / TiDB Cloud yang mengaktifkan
+ * sql_mode=ONLY_FULL_GROUP_BY (error SQLSTATE[42000] 1055).
+ */
 function kuis_get_by_teacher_with_stats(int $teacher_id, ?PDO $pdo = null): array {
     $db = $pdo ?? $GLOBALS['pdo'];
     $stmt = $db->prepare("
         SELECT q.*, u.nama AS teacher,
                m.judul AS materi_judul, m.kategori AS materi_kategori,
-               COUNT(DISTINCT a.id) AS total_attempts,
-               COUNT(DISTINCT a.user_id) AS total_students,
-               COUNT(DISTINCT CASE WHEN a.score IS NULL AND q.tipe = 'essay' THEN a.id END) AS pending_essays
+               COALESCE(st.total_attempts, 0) AS total_attempts,
+               COALESCE(st.total_students, 0) AS total_students,
+               CASE WHEN q.tipe = 'essay' THEN COALESCE(st.pending_attempts, 0) ELSE 0 END AS pending_essays
         FROM quizzes q
         JOIN users u ON u.id = q.teacher_id
         LEFT JOIN materials m ON m.id = q.material_id
-        LEFT JOIN quiz_attempts a ON a.quiz_id = q.id
+        LEFT JOIN (
+            SELECT quiz_id,
+                   COUNT(id) AS total_attempts,
+                   COUNT(DISTINCT user_id) AS total_students,
+                   SUM(CASE WHEN score IS NULL THEN 1 ELSE 0 END) AS pending_attempts
+            FROM quiz_attempts
+            GROUP BY quiz_id
+        ) st ON st.quiz_id = q.id
         WHERE q.teacher_id = ?
-        GROUP BY q.id
         ORDER BY q.created_at DESC
     ");
     $stmt->execute([$teacher_id]);

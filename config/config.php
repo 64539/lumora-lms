@@ -131,6 +131,19 @@ try {
     } catch (PDOException $ignore) {
         // Provider (mis. TiDB Cloud serverless) dapat membatasi variabel sesi ini.
     }
+
+    // -----------------------------------------------------------------------
+    // Pengaman ONLY_FULL_GROUP_BY (SQLSTATE[42000] 1055).
+    // Sebagian provider cloud (TiDB Cloud / PlanetScale) mengaktifkan
+    // sql_mode=ONLY_FULL_GROUP_BY sehingga query agregat lama langsung gagal.
+    // Query di includes/*_service.php sudah ditulis patuh ONLY_FULL_GROUP_BY;
+    // baris berikut hanya jaring pengaman tambahan per-sesi koneksi.
+    // Bila driver/provider menolak perubahan sql_mode, error diabaikan.
+    // -----------------------------------------------------------------------
+    try {
+        $pdo->exec("SET SESSION sql_mode=(SELECT REPLACE(@@sql_mode,'ONLY_FULL_GROUP_BY',''))");
+    } catch (PDOException $ignore) {
+    }
 } catch (PDOException $e) {
     // -----------------------------------------------------------------------
     // Diagnostik: pesan asli driver ditampilkan agar kredensial/SSL mudah dicek.
