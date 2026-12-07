@@ -88,21 +88,33 @@ Pilih salah satu:
 3. Framework Preset: **Other**; Build Command & Output Directory **dikosongkan**.
 4. Tambahkan **Environment Variables** (Settings → Environment Variables):
 
-| Key | Contoh Nilai | Wajib |
-| --- | --- | --- |
-| `APP_ENV` | `production` | ya |
-| `DB_HOST` | `gateway01.ap-southeast-1.prod.aws.tidbcloud.com` | ya |
-| `DB_PORT` | `4000` | ya |
-| `DB_NAME` | `lumora` | ya |
-| `DB_USER` | `3xAbCdEf.root` | ya |
-| `DB_PASS` | `********` | ya |
-| `DB_SSL` | `true` | ya (cloud) |
-| `DB_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` | opsional |
+| Key | Alias yang didukung | Contoh Nilai | Wajib |
+| --- | --- | --- | --- |
+| `APP_ENV` | — | `production` | ya |
+| `DB_HOST` | — | `gateway01.ap-southeast-1.prod.aws.tidbcloud.com` | ya |
+| `DB_PORT` | — | `4000` | ya |
+| `DB_NAME` | `DB_DATABASE` | `lumora` | ya |
+| `DB_USER` | `DB_USERNAME` | `3xAbCdEf.root` | ya |
+| `DB_PASS` | `DB_PASSWORD` | `********` | ya |
+| `DB_SSL` | — | `true` | ya (cloud) |
+| `DB_SSL_CA` | — | *(kosongkan di Vercel)* | opsional |
 
 5. Klik **Deploy**. `vercel.json` hanya membangun **1 Serverless Function** (`api/index.php`) dengan
    runtime `vercel-php@0.7.3` + `assets/**` sebagai static file, sehingga aman dari batas 12 functions
    pada Hobby Plan.
 6. Buka domain `*.vercel.app` lalu login memakai akun demo.
+
+**Catatan koneksi DB (TiDB Cloud Serverless):**
+- `config/config.php` menerima alias env dari provider lain: `DB_NAME`/`DB_DATABASE`,
+  `DB_USER`/`DB_USERNAME`, `DB_PASS`/`DB_PASSWORD` (nama pertama yang terisi yang dipakai).
+- Bila `DB_SSL=true`, CA sistem dideteksi otomatis dari `/etc/pki/tls/certs/ca-bundle.crt`
+  (Amazon Linux — runtime Vercel), lalu `/etc/ssl/certs/ca-certificates.crt`,
+  lalu `/etc/ssl/cert.pem`. Set `DB_SSL_CA` hanya bila ingin memakai berkas CA khusus (mis. `ca.pem` Aiven).
+  `PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT` selalu `false` agar sertifikat TiDB Cloud diterima
+  (koneksi tetap terenkripsi TLS).
+- Saat koneksi gagal, halaman **503 "Koneksi database gagal"** menampilkan `$e->getMessage()` mentah
+  (mis. `SQLSTATE[HY000] [1045] Access denied ...`) plus DSN, user, status SSL, dan path CA yang dipakai,
+  sehingga salah konfigurasi bisa langsung diketahui tanpa membuka log Vercel.
 
 ### 4. Cara Kerja Front Controller (`api/index.php`)
 - Seluruh request PHP diarahkan ke `api/index.php` (route `/(.*)`); `assets/` dilayani static route `/assets/(.*)`.
