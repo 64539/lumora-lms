@@ -129,11 +129,9 @@ if ($extension !== 'php') {
     lumora_reject(404, 'Halaman tidak ditemukan', 'Alamat yang Anda tuju tidak tersedia atau sudah dipindahkan.');
 }
 
-// Skrip utilitas/CLI tidak boleh diakses lewat web (mis. seeding database).
-$cliOnlyScripts = ['seed.php'];
-if (in_array(strtolower($fileName), $cliOnlyScripts, true)) {
-    lumora_reject(403, 'Akses ditolak', 'Skrip ini hanya boleh dijalankan melalui CLI (php seed.php).');
-}
+// seed.php sengaja DIIZINKAN lewat web agar seeding dapat dijalankan di Vercel.
+// Skrip tersebut memproteksi dirinya sendiri: eksekusi non-CLI wajib menyertakan
+// parameter ?key=lumora2026 (selain itu dibalas HTTP 403 oleh seed.php).
 
 // -----------------------------------------------------------------------------
 // 5. Validasi target dengan realpath + pastikan masih di dalam root proyek

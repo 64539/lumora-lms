@@ -1,4 +1,31 @@
 <?php
+// seed.php — Lumora data seeder (idempoten).
+// -----------------------------------------------------------------------------
+// Dapat dijalankan melalui:
+//   • CLI   : php seed.php                         (tanpa syarat tambahan)
+//   • Web   : /seed.php?key=lumora2026             (mis. di Vercel)
+//
+// Eksekusi non-CLI (web) WAJIB menyertakan parameter query yang cocok dengan
+// kunci di bawah. Bila tidak cocok, permintaan ditolak dengan HTTP 403 sebelum
+// koneksi database dibuka, sehingga tidak ada sumber daya terpakai.
+// -----------------------------------------------------------------------------
+$seedKey = 'lumora2026';
+
+if (PHP_SAPI !== 'cli') {
+    // Output berupa teks polos agar log seeding terbaca rapi di browser.
+    header('Content-Type: text/plain; charset=utf-8');
+    header('X-Content-Type-Options: nosniff');
+
+    $providedKey = isset($_GET['key']) && is_string($_GET['key']) ? $_GET['key'] : '';
+
+    if (!hash_equals($seedKey, $providedKey)) {
+        http_response_code(403);
+        echo "403 Forbidden — seeding hanya dapat dijalankan melalui CLI,\n";
+        echo "atau via web dengan parameter query ?key=... yang valid.\n";
+        exit;
+    }
+}
+
 require_once __DIR__ . '/config/config.php';
 
 echo "=== MEMULAI SEEDING DATA REALISTIS LUMORA ===\n";
